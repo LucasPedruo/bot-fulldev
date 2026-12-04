@@ -2,6 +2,7 @@ import AdmZip from "adm-zip";
 import * as cheerio from "cheerio";
 import { env } from "../../config/env.js";
 import { logger } from "../../shared/logger.js";
+import { classifyContestNotice } from "../contest.classifier.js";
 import { createContestFingerprint, isGenericOrClosedNotice, isPublicContestNotice, isTiRelevant, stripHtml, summarize } from "../contest.normalizer.js";
 import type { NormalizedContest } from "../contest.types.js";
 import type { ContestProvider } from "./provider.interface.js";
@@ -47,9 +48,36 @@ export class InlabsDouProvider implements ContestProvider {
     }
 
     const articles = extractArticles(zipBuffer);
-    const contests = articles.map(normalizeDouArticle).filter((contest): contest is NormalizedContest => contest !== undefined);
+    const candidates = articles
+      .map((raw) => ({ raw, contest: normalizeDouArticle(raw) }))
+      .filter((candidate): candidate is { raw: RawDouArticle; contest: NormalizedContest } => candidate.contest !== undefined);
 
-    logger.info({ provider: this.name, articles: articles.length, count: contests.length }, "Contest provider completed");
+    // The keyword heuristics above are deliberately loose (a document mentioning "tecnologia da
+    // informação" says nothing about whether the posting itself is TI-specific or still open), so
+    // every candidate gets a final LLM confirmation before it can reach a real group.
+    const confirmed = await Promise.all(
+      candidates.map(async ({ raw, contest }) => {
+        const bodyText = stripHtml(raw.texto);
+        const classification = await classifyContestNotice(raw.identifica, bodyText.slice(0, LEAD_SECTION_LENGTH));
+
+        if (!classification.include) {
+          logger.info(
+            { provider: this.name, externalId: raw.idMateria, reason: classification.reason },
+            "Contest candidate excluded by classifier"
+          );
+          return undefined;
+        }
+
+        return contest;
+      })
+    );
+
+    const contests = confirmed.filter((contest): contest is NormalizedContest => contest !== undefined);
+
+    logger.info(
+      { provider: this.name, articles: articles.length, candidates: candidates.length, count: contests.length },
+      "Contest provider completed"
+    );
     return contests;
   }
 }
