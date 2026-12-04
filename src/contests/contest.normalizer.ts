@@ -2,6 +2,12 @@ import { createHash } from "node:crypto";
 
 const contestNoticePattern = /concurso\s+p[uú]blico|processo\s+seletivo\s+p[uú]blico/;
 
+// Edital types that mention a TI keyword somewhere in a long document without the posting itself
+// being for a TI role: multi-department professor hiring (where "ciência da computação" is just
+// one of dozens of unrelated subjects), the unified national exam series (covers every area of
+// government, not tech specifically), and result/closure notices (nothing left to apply to).
+const genericOrClosedPattern = /magist[eé]rio\s+superior|concurso\s+p[uú]blico\s+nacional\s+unificado|homologa[cç][aã]o\s+do\s+resultado|resultado\s+final/;
+
 const tiKeywordPatterns: RegExp[] = [
   /tecnologia\s+da\s+informa[cç][aã]o/,
   /analista\s+de\s+sistemas/,
@@ -33,6 +39,10 @@ export function isPublicContestNotice(text: string): boolean {
 export function isTiRelevant(text: string): boolean {
   const normalized = normalizeForMatch(text);
   return tiKeywordPatterns.some((pattern) => pattern.test(normalized));
+}
+
+export function isGenericOrClosedNotice(text: string): boolean {
+  return genericOrClosedPattern.test(normalizeForMatch(text));
 }
 
 export function stripHtml(html: string): string {

@@ -44,3 +44,44 @@ void test("normalizeDouArticle rejects a TI-related act that is not a concurso p
 
   assert.equal(contest, undefined);
 });
+
+void test("normalizeDouArticle rejects multi-department professor hiring even if Ciência da Computação is one of the areas", () => {
+  const contest = normalizeDouArticle({
+    ...baseArticle,
+    identifica: "EDITAL Nº 29, DE 3 DE DEZEMBRO DE 2026",
+    texto:
+      "<p>EDITAL Nº 29 CONCURSO PÚBLICO PARA PROFESSORES DO MAGISTÉRIO SUPERIOR</p><p>Área: Direito, Área: Ciência da Computação, Área: Letras...</p>"
+  });
+
+  assert.equal(contest, undefined);
+});
+
+void test("normalizeDouArticle rejects the unified national exam", () => {
+  const contest = normalizeDouArticle({
+    ...baseArticle,
+    identifica: "EDITAL ENAP Nº 341, DE 3 DE DEZEMBRO DE 2026",
+    texto: "<p>CONCURSO PÚBLICO NACIONAL UNIFICADO 2 DO GOVERNO FEDERAL - cobre blocos de Tecnologia da Informação e outras áreas</p>"
+  });
+
+  assert.equal(contest, undefined);
+});
+
+void test("normalizeDouArticle rejects a result homologation notice", () => {
+  const contest = normalizeDouArticle({
+    ...baseArticle,
+    identifica: "EDITAL Nº 356, DE 3 DE DEZEMBRO DE 2026",
+    texto: "<p>HOMOLOGAÇÃO DO RESULTADO FINAL DO EDITAL Nº 346/2025 - CONCURSO PÚBLICO PARA ANALISTA DE SISTEMAS</p>"
+  });
+
+  assert.equal(contest, undefined);
+});
+
+void test("normalizeDouArticle ignores a TI mention buried past the lead section of a long document", () => {
+  const paddingBeforeTiMention = "a".repeat(600);
+  const contest = normalizeDouArticle({
+    ...baseArticle,
+    texto: `<p>CONCURSO PÚBLICO PARA PROVIMENTO DE CARGOS DE AUXILIAR ADMINISTRATIVO ${paddingBeforeTiMention} analista de sistemas</p>`
+  });
+
+  assert.equal(contest, undefined);
+});

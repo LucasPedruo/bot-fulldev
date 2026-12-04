@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPublicContestNotice, isTiRelevant, stripHtml, summarize } from "./contest.normalizer.js";
+import { isGenericOrClosedNotice, isPublicContestNotice, isTiRelevant, stripHtml, summarize } from "./contest.normalizer.js";
 
 void test("isPublicContestNotice matches standard concurso público phrasing", () => {
   assert.equal(isPublicContestNotice("EDITAL Nº 1 - CONCURSO PÚBLICO PARA PROVIMENTO DE CARGOS"), true);
@@ -23,6 +23,22 @@ void test("isTiRelevant matches technology-related roles", () => {
 void test("isTiRelevant rejects unrelated roles", () => {
   assert.equal(isTiRelevant("Cargo: Professor de Educação Física"), false);
   assert.equal(isTiRelevant("vagas para Auxiliar Administrativo"), false);
+});
+
+void test("isGenericOrClosedNotice flags multi-department professor hiring", () => {
+  assert.equal(isGenericOrClosedNotice("CONCURSO PÚBLICO PARA PROFESSORES DO MAGISTÉRIO SUPERIOR"), true);
+});
+
+void test("isGenericOrClosedNotice flags the unified national exam", () => {
+  assert.equal(isGenericOrClosedNotice("CONCURSO PÚBLICO NACIONAL UNIFICADO 2 DO GOVERNO FEDERAL"), true);
+});
+
+void test("isGenericOrClosedNotice flags result/closure notices", () => {
+  assert.equal(isGenericOrClosedNotice("HOMOLOGAÇÃO DO RESULTADO FINAL DO EDITAL Nº 346/2025"), true);
+});
+
+void test("isGenericOrClosedNotice does not flag a specific TI edital", () => {
+  assert.equal(isGenericOrClosedNotice("EDITAL Nº 3 - CONCURSO PÚBLICO PARA PROVIMENTO DE CARGOS DE ANALISTA DE SISTEMAS"), false);
 });
 
 void test("stripHtml removes tags and collapses whitespace", () => {

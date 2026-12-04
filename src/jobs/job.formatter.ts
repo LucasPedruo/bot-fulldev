@@ -1,3 +1,4 @@
+import { bold, SECTION_DIVIDER } from "../shared/whatsapp-format.js";
 import type { JobQuery } from "./job-query.js";
 import type { NormalizedJob } from "./job.types.js";
 
@@ -21,33 +22,35 @@ const levelLabels: Record<NonNullable<NormalizedJob["level"]>, string> = {
 };
 
 export function formatJobMessage(job: NormalizedJob): string {
-  const lines = ["Nova vaga", "", job.title, "", job.company];
+  const lines = [`💼 ${bold("Nova vaga")}`, "", bold(job.title), job.company, ""];
 
-  if (job.remote) {
-    lines.push("Remoto");
-  }
-
-  if (job.location) {
-    lines.push(job.location);
+  const facts: string[] = [];
+  if (job.remote && job.location) {
+    facts.push(`📍 Remoto · ${job.location}`);
+  } else if (job.remote) {
+    facts.push("📍 Remoto");
+  } else if (job.location) {
+    facts.push(`📍 ${job.location}`);
   }
 
   if (job.technologies.length > 0) {
-    lines.push(job.technologies.join(" · "));
+    facts.push(`🛠️ ${job.technologies.join(" · ")}`);
   }
 
-  if (job.level) {
-    lines.push(levelLabels[job.level]);
-  }
+  const levelAndCategory = job.level ? `${levelLabels[job.level]} · ${categoryLabels[job.category]}` : categoryLabels[job.category];
+  facts.push(`🎯 ${levelAndCategory}`);
+
+  lines.push(...facts, "", SECTION_DIVIDER, "", `🔗 ${bold("Candidatar-se:")}`, job.url);
 
   const sourceLabel = job.source === "ViUmaVaga" ? "via ViUmaVaga" : job.source;
-  lines.push(categoryLabels[job.category], "", "Candidatar:", job.url, "", `Fonte: ${sourceLabel}`);
+  lines.push("", `Fonte: ${sourceLabel}`);
 
   return lines.join("\n");
 }
 
 // Same job facts as formatJobMessage - every group gets the identical posting - plus an extra
 // line inviting the college group specifically to check out the FullDev community.
-const FACULTY_COMMUNITY_INVITE = "🚀 Quer trocar ideia com outros devs, indicações de vaga e conteúdo todo dia? Conheça a comunidade FullDev: https://fulldev.com.br";
+const FACULTY_COMMUNITY_INVITE = `🚀 Quer trocar ideia com outros devs, indicações de vaga e conteúdo todo dia? Conheça a comunidade FullDev: https://fulldev.com.br`;
 
 export function formatJobMessageForFaculty(job: NormalizedJob): string {
   return `${formatJobMessage(job)}\n\n${FACULTY_COMMUNITY_INVITE}`;

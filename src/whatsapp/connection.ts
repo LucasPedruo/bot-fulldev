@@ -199,7 +199,10 @@ export class WhatsAppConnectionManager {
 
   async sendText(destinationJid: string, text: string, mentions: string[] = []): Promise<void> {
     const socket = this.requireConnectedSocket();
-    await socket.sendMessage(destinationJid, { text, mentions });
+    // linkPreview: null stops Baileys from auto-fetching a rich preview card for any URL in the
+    // text - every broadcast already states the title/organ/company itself, so the card is just
+    // visual noise on top of a message that is already structured.
+    await socket.sendMessage(destinationJid, { text, mentions, linkPreview: null });
     this.log.info({ destinationJid, mentionsCount: mentions.length }, "WhatsApp text message sent");
   }
 

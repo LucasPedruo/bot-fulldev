@@ -2,7 +2,7 @@ import AdmZip from "adm-zip";
 import * as cheerio from "cheerio";
 import { env } from "../../config/env.js";
 import { logger } from "../../shared/logger.js";
-import { createContestFingerprint, isPublicContestNotice, isTiRelevant, stripHtml, summarize } from "../contest.normalizer.js";
+import { createContestFingerprint, isGenericOrClosedNotice, isPublicContestNotice, isTiRelevant, stripHtml, summarize } from "../contest.normalizer.js";
 import type { NormalizedContest } from "../contest.types.js";
 import type { ContestProvider } from "./provider.interface.js";
 
@@ -137,11 +137,18 @@ function parseArticleXml(xml: string): RawDouArticle | undefined {
   };
 }
 
+// How far into the body to look for the TI-relevance/exclusion signals. A concurso público edital
+// states its subject and the role(s) it covers up front; checking only this lead section (rather
+// than the whole document) avoids false positives from documents that mention an unrelated TI
+// department deep inside a long multi-page list of subjects or annexes.
+const LEAD_SECTION_LENGTH = 500;
+
 export function normalizeDouArticle(raw: RawDouArticle): NormalizedContest | undefined {
   const bodyText = stripHtml(raw.texto);
-  const combined = `${raw.identifica} ${bodyText}`;
+  const fullText = `${raw.identifica} ${bodyText}`;
+  const leadSection = `${raw.identifica} ${bodyText.slice(0, LEAD_SECTION_LENGTH)}`;
 
-  if (!isPublicContestNotice(combined) || !isTiRelevant(combined)) {
+  if (!isPublicContestNotice(fullText) || isGenericOrClosedNotice(leadSection) || !isTiRelevant(leadSection)) {
     return undefined;
   }
 
@@ -150,7 +157,7 @@ export function normalizeDouArticle(raw: RawDouArticle): NormalizedContest | und
     source: "INLABS-DOU",
     organ: raw.artCategory || "Diário Oficial da União",
     title: raw.identifica || "Edital de concurso público",
-    summary: bodyText.length > 0 ? summarize(bodyText) : undefined,
+    summary: bodyText.length > 0 ? summarize(bodyText, 160) : undefined,
     url: raw.pdfPage,
     fingerprint: createContestFingerprint({ source: "INLABS-DOU", externalId: raw.idMateria }),
     publishedAt: parseBrDate(raw.pubDate),
