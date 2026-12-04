@@ -10,7 +10,15 @@ export const appMetadata = pgTable("app_metadata", {
 
 export const messageQueueStatus = pgEnum("message_queue_status", ["pending", "processing", "sent", "failed", "cancelled"]);
 
-export const messageQueueType = pgEnum("message_queue_type", ["manual", "job", "event", "event_reminder", "event_promo", "networking"]);
+export const messageQueueType = pgEnum("message_queue_type", [
+  "manual",
+  "job",
+  "contest",
+  "event",
+  "event_reminder",
+  "event_promo",
+  "networking"
+]);
 
 export const messageQueue = pgTable(
   "message_queue",
@@ -88,6 +96,44 @@ export const jobDeliveries = pgTable(
   (table) => [
     unique("job_deliveries_job_destination_unique").on(table.jobId, table.destinationGroup),
     index("job_deliveries_destination_idx").on(table.destinationGroup)
+  ]
+);
+
+export const contests = pgTable(
+  "contests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    externalId: text("external_id").notNull(),
+    source: text("source").notNull(),
+    organ: text("organ").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary"),
+    url: text("url").notNull(),
+    fingerprint: text("fingerprint").notNull().unique(),
+    publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
+    discoveredAt: timestamp("discovered_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    unique("contests_source_external_id_unique").on(table.source, table.externalId),
+    index("contests_source_idx").on(table.source),
+    index("contests_discovered_at_idx").on(table.discoveredAt)
+  ]
+);
+
+export const contestDeliveries = pgTable(
+  "contest_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    contestId: uuid("contest_id")
+      .notNull()
+      .references(() => contests.id),
+    destinationGroup: text("destination_group").notNull(),
+    queueMessageId: uuid("queue_message_id").references(() => messageQueue.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    unique("contest_deliveries_contest_destination_unique").on(table.contestId, table.destinationGroup),
+    index("contest_deliveries_destination_idx").on(table.destinationGroup)
   ]
 );
 

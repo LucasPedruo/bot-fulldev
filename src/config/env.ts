@@ -76,6 +76,15 @@ const envSchema = z.object({
     .min(1)
     .default("nubank,stone,quintoandar,gympass,ebanx,wildlifestudios,vtex,rdstation,inter,c6bank"),
   JOBS_POLL_INTERVAL_MINUTES: z.coerce.number().int().positive().default(5),
+  // Concursos públicos de TI: reads the Diário Oficial da União via INLABS (free, official open-data
+  // portal of the Imprensa Nacional - no scraping involved). Requires a free account registered at
+  // https://inlabs.in.gov.br/.
+  CONTESTS_POLL_ENABLED: z.union([z.boolean(), booleanStringSchema]).default(false),
+  INLABS_EMAIL: z.string().optional().default(""),
+  INLABS_PASSWORD: z.string().optional().default(""),
+  // The DOU edition is published daily around 10h (America/Sao_Paulo) - this leaves a buffer.
+  CONTESTS_POLL_TIME: timeSchema.default("11:00"),
+  CONTESTS_MAX_PER_DAY: z.coerce.number().int().positive().default(10),
   EVENTS_POLL_INTERVAL_MINUTES: z.coerce.number().int().positive().default(15),
   EVENTS_POLL_ENABLED: z.union([z.boolean(), booleanStringSchema]).default(false),
   EVENTS_MAX_PER_DAY: z.coerce.number().int().positive().default(10),

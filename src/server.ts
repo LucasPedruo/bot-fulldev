@@ -26,6 +26,7 @@ import { createNetworkingMembershipListener } from "./networking/membership-list
 import { createNetworkingMessageListener } from "./networking/message-listener.js";
 import { queueWorker } from "./queue/queue.worker.js";
 import { releaseAnnouncerService } from "./release/release-announcer.service.js";
+import { contestsScheduler } from "./scheduler/contests.scheduler.js";
 import { eventCleanupScheduler } from "./scheduler/event-cleanup.scheduler.js";
 import { eventRemindersScheduler } from "./scheduler/event-reminders.scheduler.js";
 import { eventsScheduler } from "./scheduler/events.scheduler.js";
@@ -147,6 +148,12 @@ async function start(): Promise<void> {
       logger.info("Jobs scheduler disabled");
     }
 
+    if (env.CONTESTS_POLL_ENABLED) {
+      contestsScheduler.start();
+    } else {
+      logger.info("Contests scheduler disabled");
+    }
+
     if (env.NETWORKING_SCHEDULED_ENABLED) {
       networkingScheduledScheduler.start();
     } else {
@@ -194,6 +201,7 @@ async function start(): Promise<void> {
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
   logger.info({ signal }, "Shutting down");
   jobsScheduler.stop();
+  contestsScheduler.stop();
   networkingScheduledScheduler.stop();
   joinRequestsScheduler.stop();
   eventsScheduler.stop();

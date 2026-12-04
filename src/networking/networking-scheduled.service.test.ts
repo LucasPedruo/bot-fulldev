@@ -41,6 +41,8 @@ class FakeRepository implements NetworkingRepositoryLike {
 const emptyDailyStats: DailyStats = {
   jobsDiscovered: 0,
   jobsSent: 0,
+  contestsDiscovered: 0,
+  contestsSent: 0,
   eventsDiscovered: 0,
   eventsSent: 0,
   eventRemindersSent: 0,
@@ -201,7 +203,7 @@ void test("postDailySummary combines stats and message counts", async () => {
   const queue = new FakeQueue();
   const service = new NetworkingScheduledService(
     repository,
-    new FakeStatsService({ ...emptyDailyStats, jobsDiscovered: 3, jobsSent: 6, failedMessages: 2 }),
+    new FakeStatsService({ ...emptyDailyStats, jobsDiscovered: 3, jobsSent: 6, contestsDiscovered: 1, contestsSent: 2, failedMessages: 2 }),
     queue,
     () => fixedNow,
     [group],
@@ -218,6 +220,8 @@ void test("postDailySummary combines stats and message counts", async () => {
   const payload = queue.enqueued[0].payload as TextMessagePayload;
   assert.match(payload.text, /Vagas descobertas hoje: 3/);
   assert.match(payload.text, /Vagas enviadas hoje: 6/);
+  assert.match(payload.text, /Concursos descobertos hoje: 1/);
+  assert.match(payload.text, /Concursos enviados hoje: 2/);
   assert.match(payload.text, /Mensagens trocadas no grupo: 42/);
   assert.doesNotMatch(payload.text, /Mensagens com falha/);
   assert.doesNotMatch(payload.text, /Pessoas que/);

@@ -21,6 +21,8 @@ void test("GET /public/status reports connection state and today's activity", as
   const dailyStats: DailyStats = {
     jobsDiscovered: 3,
     jobsSent: 2,
+    contestsDiscovered: 1,
+    contestsSent: 1,
     eventsDiscovered: 1,
     eventsSent: 1,
     eventRemindersSent: 0,
@@ -57,6 +59,8 @@ void test("GET /public/status reports offline when WhatsApp is logged out", asyn
       Promise.resolve({
         jobsDiscovered: 0,
         jobsSent: 0,
+        contestsDiscovered: 0,
+        contestsSent: 0,
         eventsDiscovered: 0,
         eventsSent: 0,
         eventRemindersSent: 0,

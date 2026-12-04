@@ -1,7 +1,7 @@
 export const messageQueueStatuses = ["pending", "processing", "sent", "failed", "cancelled"] as const;
 export type MessageQueueStatus = (typeof messageQueueStatuses)[number];
 
-export const messageQueueTypes = ["manual", "job", "event", "event_reminder", "event_promo", "networking"] as const;
+export const messageQueueTypes = ["manual", "job", "contest", "event", "event_reminder", "event_promo", "networking"] as const;
 export type MessageQueueType = (typeof messageQueueTypes)[number];
 
 export type TextMessagePayload = {

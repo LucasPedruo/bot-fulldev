@@ -52,6 +52,8 @@ export function pickSpotlightMessage(slot: SpotlightSlot, tag: string, weekday: 
 export type DailySummaryInput = {
   jobsDiscovered: number;
   jobsSent: number;
+  contestsDiscovered: number;
+  contestsSent: number;
   eventsDiscovered: number;
   eventsSent: number;
   eventRemindersSent: number;
@@ -72,6 +74,8 @@ export function buildDailySummary(input: DailySummaryInput): string {
     "",
     `Vagas descobertas hoje: ${input.jobsDiscovered}`,
     `Vagas enviadas hoje: ${input.jobsSent}`,
+    `Concursos descobertos hoje: ${input.contestsDiscovered}`,
+    `Concursos enviados hoje: ${input.contestsSent}`,
     `Eventos descobertos hoje: ${input.eventsDiscovered}`,
     `Eventos enviados hoje: ${input.eventsSent}`,
     `Lembretes de eventos enviados hoje: ${input.eventRemindersSent}`,

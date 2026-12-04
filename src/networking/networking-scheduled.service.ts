@@ -93,6 +93,8 @@ export class NetworkingScheduledService {
     const text = buildDailySummary({
       jobsDiscovered: dailyStats.jobsDiscovered,
       jobsSent: dailyStats.jobsSent,
+      contestsDiscovered: dailyStats.contestsDiscovered,
+      contestsSent: dailyStats.contestsSent,
       eventsDiscovered: dailyStats.eventsDiscovered,
       eventsSent: dailyStats.eventsSent,
       eventRemindersSent: dailyStats.eventRemindersSent,

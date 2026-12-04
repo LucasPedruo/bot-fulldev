@@ -29,6 +29,8 @@ void test("pickSpotlightMessage uses the Friday pool regardless of slot", () => 
 const baseSummaryInput = {
   jobsDiscovered: 0,
   jobsSent: 0,
+  contestsDiscovered: 0,
+  contestsSent: 0,
   eventsDiscovered: 0,
   eventsSent: 0,
   eventRemindersSent: 0,
@@ -41,6 +43,8 @@ void test("buildDailySummary includes every stat metric", () => {
     ...baseSummaryInput,
     jobsDiscovered: 3,
     jobsSent: 6,
+    contestsDiscovered: 2,
+    contestsSent: 5,
     eventsDiscovered: 0,
     eventsSent: 0,
     eventRemindersSent: 1,
@@ -49,6 +53,8 @@ void test("buildDailySummary includes every stat metric", () => {
 
   assert.match(summary, /Vagas descobertas hoje: 3/);
   assert.match(summary, /Vagas enviadas hoje: 6/);
+  assert.match(summary, /Concursos descobertos hoje: 2/);
+  assert.match(summary, /Concursos enviados hoje: 5/);
   assert.match(summary, /Eventos descobertos hoje: 0/);
   assert.match(summary, /Eventos enviados hoje: 0/);
   assert.match(summary, /Lembretes de eventos enviados hoje: 1/);
