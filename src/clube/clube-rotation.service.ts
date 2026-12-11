@@ -35,21 +35,21 @@ export class ClubeRotationService {
     const descriptionGroups = [...new Set([group, ...(this.options.descriptionGroups ?? env.CLUBE_TOKEN_DESCRIPTION_GROUPS)])];
 
     const { current, rotated } = await tokens.rotateIfNeeded();
-    if (!rotated) {
-      return { rotated: false };
+
+    if (rotated) {
+      logger.info({ expiresAt: current.expiresAt }, "Clube token rotated");
+      // Only announced on an actual rotation - members don't need to be told the same token again.
+      await queue.enqueue({
+        type: "networking",
+        destinationGroup: group,
+        payload: { text: buildTokenAnnouncement(current.token, current.expiresAt) },
+        priority: 10
+      });
     }
 
-    logger.info({ expiresAt: current.expiresAt }, "Clube token rotated");
-
-    // The announcement goes first: it is what members actually see. Descriptions need admin
-    // rights and are best-effort, one failing group never blocks the others or the announcement.
-    await queue.enqueue({
-      type: "networking",
-      destinationGroup: group,
-      payload: { text: buildTokenAnnouncement(current.token, current.expiresAt) },
-      priority: 10
-    });
-
+    // Synced every run, not just on rotation: at boot the WhatsApp socket may not be ready yet
+    // when this first runs, so a run that didn't rotate is what repairs a description left stale
+    // by an earlier failed attempt (otherwise it would stay wrong until the next rotation days away).
     for (const groupJid of descriptionGroups) {
       try {
         await updateDescription(groupJid, current.token);
@@ -58,7 +58,7 @@ export class ClubeRotationService {
       }
     }
 
-    return { rotated: true };
+    return { rotated };
   }
 }
 

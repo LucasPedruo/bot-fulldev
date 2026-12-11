@@ -86,7 +86,7 @@ void test("after 14 days a new token is generated and the old one survives only 
   assert.equal(await service.validate("luta-WRONG-WRONG"), undefined);
 });
 
-void test("rotation announces the token and pins it in the descriptions only when it rotates", async () => {
+void test("rotation announces the token only when it rotates, but keeps syncing the descriptions every run", async () => {
   const { service } = buildService();
   const queued: string[] = [];
   const described: string[] = [];
@@ -114,6 +114,11 @@ void test("rotation announces the token and pins it in the descriptions only whe
 
   assert.deepEqual(await rotation.run(), { rotated: false });
   assert.equal(queued.length, 1, "no second announcement while the token is still valid");
+  assert.deepEqual(
+    described,
+    ["club@g.us:luta-AAAAA-00001", "other@g.us:luta-AAAAA-00001", "club@g.us:luta-AAAAA-00001", "other@g.us:luta-AAAAA-00001"],
+    "description sync repeats even without a rotation, so a boot where it failed before WhatsApp connected gets repaired next run"
+  );
 });
 
 void test("description keeps existing text and replaces only the token line", () => {
