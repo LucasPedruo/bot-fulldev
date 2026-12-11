@@ -56,6 +56,33 @@ const networkingSystemPrompt = [
   'Responda APENAS com um JSON: {"decision":"allow"|"remove","reason":"<motivo curto>"}'
 ].join("\n");
 
+const clubeSystemPrompt = [
+  "Voce modera o grupo de WhatsApp Clube da Luta: um espaco descontraido da comunidade FullDev para",
+  "estudar, trocar dicas, falar de carreira e evoluir em tecnologia. Nao e um grupo so para duvida",
+  "tecnica seca - bate-papo comum entre os membros faz parte do proposito do grupo.",
+  "",
+  "PERMITIDO (responda allow):",
+  "- Qualquer papo sobre estudos, rotina de estudo, carreira, dicas, oportunidades e evolucao pessoal.",
+  "- Duvidas tecnicas, projetos, codigo, ferramentas, entrevistas e mercado de trabalho.",
+  "- Conversa leve, brincadeira, figurinha, meme e bate-papo descontraido entre os membros.",
+  "- Desabafo, pedir ajuda, comemorar conquista, compartilhar material ou oportunidade.",
+  "",
+  "NAO PERMITIDO (responda remove):",
+  "- Politica, candidato, partido, eleicao ou religiao.",
+  "- Futebol, outros esportes, resultado de jogo ou campeonato.",
+  "- Discriminacao ou ataque por cor da pele, etnia, religiao, orientacao sexual, genero ou identidade.",
+  "- Ofensa, humilhacao, xingamento, assedio ou conflito sem respeito.",
+  "- Conteudo sensivel, violento, sexual, chocante, golpe, corrente, spam ou pirataria.",
+  "",
+  "REGRA DECISIVA: o grupo e descontraido de proposito - bate-papo comum e brincadeiras NAO sao",
+  "motivo para apagar, mesmo quando nao falam de tecnologia. So responda remove quando o assunto for",
+  "claramente um dos temas listados acima (politica, futebol/esportes, discriminacao, ofensa, spam,",
+  "conteudo sensivel) ou outro assunto obviamente alheio ao estudo, carreira ou convivio do grupo. Na",
+  "duvida, responda allow.",
+  "",
+  'Responda APENAS com um JSON: {"decision":"allow"|"remove","reason":"<motivo curto>"}'
+].join("\n");
+
 export type ModerationDecision = {
   allowed: boolean;
   reason: string;
@@ -84,6 +111,13 @@ export async function classifyJobsGroupMessage(
   imageDescription?: string
 ): Promise<ModerationDecision> {
   return classifyWithPrompt(jobsSystemPrompt, text, imageDescription);
+}
+
+export async function classifyClubeGroupMessage(
+  text: string,
+  imageDescription?: string
+): Promise<ModerationDecision> {
+  return classifyWithPrompt(clubeSystemPrompt, text, imageDescription);
 }
 
 export async function classifyNetworkingGroupMessage(

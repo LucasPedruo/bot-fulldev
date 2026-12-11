@@ -13,7 +13,7 @@ import {
   buildClubeWarningMessage
 } from "./clube/clube-content.js";
 import { isTokenQuestion, parseClubeCommand } from "./clube/clube-commands.js";
-import { classifyNetworkingGroupMessage } from "./moderation/moderation.classifier.js";
+import { classifyClubeGroupMessage } from "./moderation/moderation.classifier.js";
 import { createEventQnaListener } from "./events/event-qna-listener.js";
 import { createFacultyRelayListener } from "./faculty/faculty-relay-listener.js";
 import { createJobQnaListener } from "./jobs/job-qna-listener.js";
@@ -150,7 +150,7 @@ async function start(): Promise<void> {
           classify: async (text, imageDescription) =>
             parseClubeCommand(text) || isTokenQuestion(text)
               ? { allowed: true, reason: "comando do bot" }
-              : classifyNetworkingGroupMessage(text, imageDescription)
+              : classifyClubeGroupMessage(text, imageDescription)
         })
       );
     }
