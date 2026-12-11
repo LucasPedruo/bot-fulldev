@@ -134,25 +134,29 @@ async function start(): Promise<void> {
       messageHandlers.push(createClubeListener());
       participantHandlers.push(createClubeMembershipListener());
 
-      // Same strike mechanism as the networking groups, but the warning sends people to the main
-      // networking group instead of Off Topic. Commands and password questions are never punished.
-      const clubeModeration = new ModerationService({
-        actions: createWhatsAppModerationActions(),
-        strikeLimit: env.CLUBE_MODERATION_STRIKE_LIMIT,
-        blockDays: env.CLUBE_MODERATION_BLOCK_DAYS,
-        warningMessage: buildClubeWarningMessage,
-        removalMessage: buildClubeRemovalMessage
-      });
-      messageHandlers.push(
-        createNetworkingModerationListener({
-          groups: [env.CLUBE_GROUP],
-          service: clubeModeration,
-          classify: async (text, imageDescription) =>
-            parseClubeCommand(text) || isTokenQuestion(text)
-              ? { allowed: true, reason: "comando do bot" }
-              : classifyClubeGroupMessage(text, imageDescription)
-        })
-      );
+      // Opt-in, separate from CLUBE_ENABLED: it misfired (flagged ordinary chat, removed real
+      // members) and stays off until the classifier is trustworthy enough to turn back on.
+      if (env.CLUBE_MODERATION_ENABLED) {
+        // Same strike mechanism as the networking groups, but the warning sends people to the main
+        // networking group instead of Off Topic. Commands and password questions are never punished.
+        const clubeModeration = new ModerationService({
+          actions: createWhatsAppModerationActions(),
+          strikeLimit: env.CLUBE_MODERATION_STRIKE_LIMIT,
+          blockDays: env.CLUBE_MODERATION_BLOCK_DAYS,
+          warningMessage: buildClubeWarningMessage,
+          removalMessage: buildClubeRemovalMessage
+        });
+        messageHandlers.push(
+          createNetworkingModerationListener({
+            groups: [env.CLUBE_GROUP],
+            service: clubeModeration,
+            classify: async (text, imageDescription) =>
+              parseClubeCommand(text) || isTokenQuestion(text)
+                ? { allowed: true, reason: "comando do bot" }
+                : classifyClubeGroupMessage(text, imageDescription)
+          })
+        );
+      }
     }
 
     if (env.EVENTS_POLL_ENABLED) {

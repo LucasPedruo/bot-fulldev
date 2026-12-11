@@ -174,6 +174,10 @@ const envSchema = z.object({
   // site's /clube-da-luta page every CLUBE_TOKEN_ROTATION_DAYS days, posting it into the group.
   CLUBE_ENABLED: z.union([z.boolean(), booleanStringSchema]).default(false),
   CLUBE_GROUP: z.string().default(""),
+  // Separate from CLUBE_ENABLED on purpose: the group's commands/welcome/token rotation can stay on
+  // while the strike-and-removal moderation is off - it misfired (flagged ordinary chat, removed
+  // real members) and needs to stay off by default until it is trustworthy again.
+  CLUBE_MODERATION_ENABLED: z.union([z.boolean(), booleanStringSchema]).default(false),
   // Extra groups (comma-separated JIDs) whose description also carries the current token. The
   // Clube group itself is always included.
   CLUBE_TOKEN_DESCRIPTION_GROUPS: z
