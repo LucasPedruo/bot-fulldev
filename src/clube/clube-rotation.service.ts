@@ -62,9 +62,19 @@ export class ClubeRotationService {
   }
 }
 
+const SOCKET_WAIT_TIMEOUT_MS = 20_000;
+const SOCKET_WAIT_POLL_MS = 500;
+
 async function defaultUpdateDescription(groupJid: string, token: string): Promise<void> {
+  // At boot this runs right after `whatsapp.start()` is kicked off (not awaited), so the socket is
+  // very likely still connecting - give it a bounded window instead of failing immediately.
+  const deadline = Date.now() + SOCKET_WAIT_TIMEOUT_MS;
+  while (whatsapp.getStatus() !== "connected" && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, SOCKET_WAIT_POLL_MS));
+  }
+
   const socket = whatsapp.getSocket();
-  if (!socket) {
+  if (!socket || whatsapp.getStatus() !== "connected") {
     throw new Error("WhatsApp socket is not available");
   }
 
