@@ -161,6 +161,31 @@ void test("QueueWorker dispatches an eventCreation payload to the event sender",
   assert.deepEqual(calls, [{ name: "Gophercon", description: "desc", startDateIso: "2026-09-10T20:00:00.000Z", endDateIso: undefined }]);
 });
 
+void test("QueueWorker dispatches an imageBase64 payload to the image sender", async () => {
+  const repository = new FakeRepository();
+  repository.message = {
+    ...baseMessage,
+    payload: { imageBase64: Buffer.from("fake-image-bytes").toString("base64"), caption: "legenda" }
+  };
+  const calls: Array<{ destination: string; image: Buffer; caption: string }> = [];
+  const worker = new QueueWorker(repository, {
+    imageSender: async (destination, image, caption) => {
+      await Promise.resolve();
+      calls.push({ destination, image, caption });
+    },
+    now: () => new Date("2026-09-06T12:00:00")
+  });
+
+  const processed = await worker.processOne();
+
+  assert.equal(processed, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]?.destination, baseMessage.destinationGroup);
+  assert.equal(calls[0]?.image.toString(), "fake-image-bytes");
+  assert.equal(calls[0]?.caption, "legenda");
+  assert.deepEqual(repository.sent, [baseMessage.id]);
+});
+
 void test("QueueWorker marks message as failed when retry limit is reached", async () => {
   const repository = new FakeRepository();
   repository.message = { ...baseMessage, attempts: 3 };

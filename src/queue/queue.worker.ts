@@ -1,7 +1,7 @@
 import { env } from "../config/env.js";
 import { isQuietHours } from "../shared/quiet-hours.js";
 import { logger } from "../shared/logger.js";
-import { sendEventMessage, sendTextMessage } from "../whatsapp/sender.js";
+import { sendEventMessage, sendImageMessage, sendTextMessage } from "../whatsapp/sender.js";
 import { QueueRepository } from "./queue.repository.js";
 import type { QueueMessage } from "./queue.types.js";
 
@@ -19,6 +19,7 @@ export type QueueEventSender = (
   startDateIso: string,
   endDateIso?: string
 ) => Promise<void>;
+export type QueueImageSender = (destinationGroup: string, image: Buffer, caption: string) => Promise<void>;
 
 export type QueueWorkerOptions = {
   intervalMs?: number;
@@ -27,6 +28,7 @@ export type QueueWorkerOptions = {
   staleProcessingMs?: number;
   sender?: QueueTextSender;
   eventSender?: QueueEventSender;
+  imageSender?: QueueImageSender;
   now?: () => Date;
 };
 
@@ -40,6 +42,7 @@ export class QueueWorker {
   private readonly staleProcessingMs: number;
   private readonly sender: QueueTextSender;
   private readonly eventSender: QueueEventSender;
+  private readonly imageSender: QueueImageSender;
   private readonly now: () => Date;
 
   constructor(
@@ -52,6 +55,7 @@ export class QueueWorker {
     this.staleProcessingMs = options.staleProcessingMs ?? Math.max(this.intervalMs * 3, 5 * 60_000);
     this.sender = options.sender ?? sendTextMessage;
     this.eventSender = options.eventSender ?? sendEventMessage;
+    this.imageSender = options.imageSender ?? sendImageMessage;
     this.now = options.now ?? (() => new Date());
   }
 
@@ -131,6 +135,9 @@ export class QueueWorker {
       if ("eventCreation" in message.payload) {
         const { name, description, startDateIso, endDateIso } = message.payload.eventCreation;
         await this.eventSender(message.destinationGroup, name, description, startDateIso, endDateIso);
+      } else if ("imageBase64" in message.payload) {
+        const { imageBase64, caption } = message.payload;
+        await this.imageSender(message.destinationGroup, Buffer.from(imageBase64, "base64"), caption ?? "");
       } else {
         await this.sender(message.destinationGroup, message.payload.text, message.payload.mentions ?? []);
       }

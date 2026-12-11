@@ -20,7 +20,13 @@ export type EventCreationMessagePayload = {
   };
 };
 
-export type MessagePayload = TextMessagePayload | EventCreationMessagePayload;
+export type ImageMessagePayload = {
+  // Base64-encoded, not a Buffer - the payload is stored as JSON.
+  imageBase64: string;
+  caption?: string;
+};
+
+export type MessagePayload = TextMessagePayload | EventCreationMessagePayload | ImageMessagePayload;
 
 export type QueueMessage = {
   id: string;
