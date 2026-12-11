@@ -169,6 +169,33 @@ const envSchema = z.object({
   NETWORKING_AMBIENT_REPLY_PROBABILITY: z.coerce.number().min(0).max(1).default(0.04),
   NETWORKING_AMBIENT_REPLY_MAX_PER_HOUR: z.coerce.number().int().positive().default(3),
   NETWORKING_AMBIENT_REPLY_COOLDOWN_HOURS: z.coerce.number().int().positive().default(1),
+  // Clube da Luta: a members-only study group. The bot greets newcomers, answers /commands,
+  // moderates off-topic chatter (3 strikes, then removal) and rotates the access token for the
+  // site's /clube-da-luta page every CLUBE_TOKEN_ROTATION_DAYS days, posting it into the group.
+  CLUBE_ENABLED: z.union([z.boolean(), booleanStringSchema]).default(false),
+  CLUBE_GROUP: z.string().default(""),
+  // Extra groups (comma-separated JIDs) whose description also carries the current token. The
+  // Clube group itself is always included.
+  CLUBE_TOKEN_DESCRIPTION_GROUPS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((jid) => jid.trim())
+        .filter(Boolean)
+    ),
+  CLUBE_TOKEN_ROTATION_DAYS: z.coerce.number().int().positive().default(14),
+  // After a rotation the previous token keeps working this long, so nobody gets locked out in the
+  // hours between the new token being generated and being read in the group.
+  CLUBE_TOKEN_GRACE_HOURS: z.coerce.number().int().min(0).default(24),
+  CLUBE_TOKEN_ROTATION_TIME: timeSchema.default("08:00"),
+  CLUBE_MODERATION_STRIKE_LIMIT: z.coerce.number().int().min(1).default(3),
+  CLUBE_MODERATION_BLOCK_DAYS: z.coerce.number().int().positive().default(14),
+  CLUBE_SITE_URL: z.string().default("https://fulldev.com.br/clube-da-luta"),
+  CLUBE_DISCORD_URL: z.string().default("https://discord.gg/zrGXc6uGC"),
+  // Main networking group, where off-topic chatter is sent instead.
+  CLUBE_NETWORK_GROUP_URL: z.string().default("https://chat.whatsapp.com/GtlHPlfmXlp27vPZVBej19"),
   // Origins allowed to call the read-only /public/status endpoint (comma-separated). Only needed
   // because the site that renders this data lives on a different origin than the bot's API.
   PUBLIC_STATUS_ALLOWED_ORIGINS: z

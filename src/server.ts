@@ -4,6 +4,16 @@ import { buildApp } from "./app.js";
 import { env } from "./config/env.js";
 import { closeDatabase } from "./database/client.js";
 import { runMigrations } from "./database/migrate.js";
+import { createClubeListener } from "./clube/clube-listener.js";
+import { createClubeMembershipListener } from "./clube/clube-membership-listener.js";
+import { clubeRotationService } from "./clube/clube-rotation.service.js";
+import { clubeTokenService } from "./clube/clube-token.service.js";
+import {
+  buildClubeRemovalMessage,
+  buildClubeWarningMessage
+} from "./clube/clube-content.js";
+import { isTokenQuestion, parseClubeCommand } from "./clube/clube-commands.js";
+import { classifyNetworkingGroupMessage } from "./moderation/moderation.classifier.js";
 import { createEventQnaListener } from "./events/event-qna-listener.js";
 import { createFacultyRelayListener } from "./faculty/faculty-relay-listener.js";
 import { createJobQnaListener } from "./jobs/job-qna-listener.js";
@@ -26,6 +36,7 @@ import { createNetworkingMembershipListener } from "./networking/membership-list
 import { createNetworkingMessageListener } from "./networking/message-listener.js";
 import { queueWorker } from "./queue/queue.worker.js";
 import { releaseAnnouncerService } from "./release/release-announcer.service.js";
+import { clubeScheduler } from "./scheduler/clube.scheduler.js";
 import { contestsScheduler } from "./scheduler/contests.scheduler.js";
 import { eventCleanupScheduler } from "./scheduler/event-cleanup.scheduler.js";
 import { eventRemindersScheduler } from "./scheduler/event-reminders.scheduler.js";
@@ -40,7 +51,15 @@ type GroupParticipantsUpdate = BaileysEventMap["group-participants.update"];
 
 const app = buildApp({
   getWhatsAppStatus: () => whatsapp.getStatus(),
-  getWorkerStatus: () => queueWorker.getStatus()
+  getWorkerStatus: () => queueWorker.getStatus(),
+  verifyClubeToken: async (token) => {
+    const record = await clubeTokenService.validate(token);
+    if (!record) {
+      return undefined;
+    }
+    // Previous tokens stay valid for the grace window, so the page is good until then.
+    return { validUntil: new Date(record.expiresAt.getTime() + env.CLUBE_TOKEN_GRACE_HOURS * 3_600_000) };
+  }
 });
 
 async function start(): Promise<void> {
@@ -111,6 +130,31 @@ async function start(): Promise<void> {
       messageHandlers.push(createNetworkingModerationListener({ service: moderation }));
     }
 
+    if (env.CLUBE_ENABLED && env.CLUBE_GROUP) {
+      messageHandlers.push(createClubeListener());
+      participantHandlers.push(createClubeMembershipListener());
+
+      // Same strike mechanism as the networking groups, but the warning sends people to the main
+      // networking group instead of Off Topic. Commands and password questions are never punished.
+      const clubeModeration = new ModerationService({
+        actions: createWhatsAppModerationActions(),
+        strikeLimit: env.CLUBE_MODERATION_STRIKE_LIMIT,
+        blockDays: env.CLUBE_MODERATION_BLOCK_DAYS,
+        warningMessage: buildClubeWarningMessage,
+        removalMessage: buildClubeRemovalMessage
+      });
+      messageHandlers.push(
+        createNetworkingModerationListener({
+          groups: [env.CLUBE_GROUP],
+          service: clubeModeration,
+          classify: async (text, imageDescription) =>
+            parseClubeCommand(text) || isTokenQuestion(text)
+              ? { allowed: true, reason: "comando do bot" }
+              : classifyNetworkingGroupMessage(text, imageDescription)
+        })
+      );
+    }
+
     if (env.EVENTS_POLL_ENABLED) {
       messageHandlers.push(createEventQnaListener({ getBotJids }));
     }
@@ -174,6 +218,15 @@ async function start(): Promise<void> {
       logger.info("Events scheduler disabled");
     }
 
+    if (env.CLUBE_ENABLED && env.CLUBE_GROUP) {
+      clubeScheduler.start();
+      // Also at boot: the very first run (or a deploy after the token expired) must not wait until
+      // the next morning. Queued, so it is delivered once WhatsApp connects.
+      await clubeRotationService.run().catch((error: unknown) => {
+        logger.error({ err: error }, "Clube token rotation failed at boot");
+      });
+    }
+
     if (env.GROUP_INTRODUCTION_ENABLED) {
       // Covers the groups the bot was already in when the feature shipped - the join listener
       // above only ever fires for a group it is added to while online.
@@ -204,6 +257,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   contestsScheduler.stop();
   networkingScheduledScheduler.stop();
   joinRequestsScheduler.stop();
+  clubeScheduler.stop();
   eventsScheduler.stop();
   eventRemindersScheduler.stop();
   eventCleanupScheduler.stop();

@@ -3,6 +3,7 @@ import helmet from "@fastify/helmet";
 import Fastify, { type FastifyInstance } from "fastify";
 import { env } from "./config/env.js";
 import { checkDatabase } from "./database/client.js";
+import { createAttemptLimiter } from "./clube/attempt-limiter.js";
 import { statsService, type StatsService } from "./stats/stats.service.js";
 
 export type ReadinessState = {
@@ -14,6 +15,8 @@ export type AppOptions = {
   getWhatsAppStatus?: () => ReadinessState["whatsapp"];
   getWorkerStatus?: () => ReadinessState["worker"];
   computeDailyStats?: StatsService["computeDailyStats"];
+  /** Returns the expiry of the matching Clube da Luta token, or undefined when it is not valid. */
+  verifyClubeToken?: (token: string) => Promise<{ validUntil: Date } | undefined>;
 };
 
 export function buildApp(options: AppOptions = {}): FastifyInstance {
@@ -33,7 +36,7 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
   void app.register(helmet);
   void app.register(cors, {
     origin: env.PUBLIC_STATUS_ALLOWED_ORIGINS,
-    methods: ["GET"]
+    methods: ["GET", "POST"]
   });
 
   app.get("/health", () => ({
@@ -100,6 +103,31 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
       timezone: env.TZ,
       generatedAt: new Date().toISOString()
     };
+  });
+
+  // Gate for the site's /clube-da-luta page: the token is rotated by the bot and posted in the
+  // group, so the site cannot hold it - it asks here. POST keeps the token out of URLs and logs;
+  // attempts are rate limited because the token is the only thing standing between a stranger and
+  // the page.
+  const limiter = createAttemptLimiter({ maxPerKey: 10, maxGlobal: 120, windowMs: 60_000 });
+
+  app.post("/public/clube/verify", async (request, reply) => {
+    const forwarded = request.headers["x-forwarded-for"];
+    const key = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0])?.trim() || request.ip;
+
+    if (!limiter.attempt(key)) {
+      return reply.code(429).send({ valid: false, error: "too_many_attempts" });
+    }
+
+    const body = request.body as { token?: unknown } | null;
+    const token = typeof body?.token === "string" ? body.token.slice(0, 64) : "";
+
+    if (!token || !options.verifyClubeToken) {
+      return reply.code(400).send({ valid: false });
+    }
+
+    const result = await options.verifyClubeToken(token);
+    return result ? { valid: true, validUntil: result.validUntil.toISOString() } : { valid: false };
   });
 
   return app;

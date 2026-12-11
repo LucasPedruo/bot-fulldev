@@ -276,3 +276,12 @@ export const groupBlocklist = pgTable(
     index("group_blocklist_until_idx").on(table.blockedUntil)
   ]
 );
+
+// Access tokens for the site's /clube-da-luta page. A new row is created every rotation period;
+// the newest unexpired one is the "current" token, older ones stay valid for a short grace window.
+export const clubeTokens = pgTable("clube_tokens", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull()
+});
