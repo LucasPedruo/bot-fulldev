@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte, sql as drizzleSql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql as drizzleSql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../database/client.js";
 import { messageQueue } from "../database/schema.js";
@@ -64,7 +64,9 @@ export class QueueRepository {
             .select({ id: messageQueue.id })
             .from(messageQueue)
             .where(eligible)
-            .orderBy(asc(messageQueue.priority), asc(messageQueue.scheduledFor), asc(messageQueue.createdAt))
+            // Higher priority number goes first - callers (Clube/networking replies) raise it to
+            // jump ahead of the default-priority (0) backlog of scheduled posts.
+            .orderBy(desc(messageQueue.priority), asc(messageQueue.scheduledFor), asc(messageQueue.createdAt))
             .limit(1)
         )
       )
