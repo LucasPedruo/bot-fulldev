@@ -1,5 +1,6 @@
 import { env } from "../config/env.js";
 import { buildMentionTag } from "../shared/mentions.js";
+import type { ClubeVideo } from "./clube-video.types.js";
 
 const DESCRIPTION_MARKER = "🔑 Senha do Clube da Luta:";
 
@@ -81,6 +82,18 @@ export function buildSiteMessage(): string {
 
 export function buildNetworkMessage(): string {
   return `Grupo principal de networking (papo livre de tecnologia): ${env.CLUBE_NETWORK_GROUP_URL}`;
+}
+
+export function buildClubeVideoAnnouncement(video: Pick<ClubeVideo, "title" | "description" | "speaker">): string {
+  const lines = ["🎥 *Vídeo novo no Clube da Luta!*", "", `*${video.title}*`, video.description];
+
+  if (video.speaker) {
+    lines.push(`Com ${video.speaker.name} (${video.speaker.role}).`);
+  }
+
+  lines.push("", `Assista em ${env.CLUBE_SITE_URL} (/senha se precisar da senha).`);
+
+  return lines.join("\n");
 }
 
 export function buildClubeWarningMessage(tag: string, strikes: number, limit: number): string {

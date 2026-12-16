@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { WAMessage } from "@whiskeysockets/baileys";
 import { createAttemptLimiter } from "./attempt-limiter.js";
 import { buildCommandReply, isTokenQuestion, parseClubeCommand } from "./clube-commands.js";
-import { applyTokenToDescription } from "./clube-content.js";
+import { applyTokenToDescription, buildClubeVideoAnnouncement } from "./clube-content.js";
 import { createClubeListener } from "./clube-listener.js";
 import { clubeTokensMatch, generateClubeToken, normalizeClubeToken } from "./clube-token.js";
 import type { ClubeTokenRecord, ClubeTokenRepositoryLike } from "./clube-token.repository.js";
@@ -207,4 +207,22 @@ void test("attempt limiter caps per key and per window", () => {
   assert.equal(limiter.attempt("b"), false, "global cap reached");
   now = 1001;
   assert.equal(limiter.attempt("a"), true, "window reset");
+});
+
+void test("the video announcement includes the title, description and site link", () => {
+  const text = buildClubeVideoAnnouncement({ title: "Como aprender a aprender", description: "Dicas de estudo." });
+
+  assert.match(text, /Como aprender a aprender/);
+  assert.match(text, /Dicas de estudo\./);
+  assert.match(text, /clube-da-luta/);
+});
+
+void test("the video announcement names the speaker when there is one", () => {
+  const text = buildClubeVideoAnnouncement({
+    title: "Título",
+    description: "Descrição",
+    speaker: { name: "Fulano", role: "Dev no Banco X" }
+  });
+
+  assert.match(text, /Com Fulano \(Dev no Banco X\)\./);
 });

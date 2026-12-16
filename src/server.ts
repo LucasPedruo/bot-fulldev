@@ -8,6 +8,7 @@ import { createClubeListener } from "./clube/clube-listener.js";
 import { createClubeMembershipListener } from "./clube/clube-membership-listener.js";
 import { clubeRotationService } from "./clube/clube-rotation.service.js";
 import { clubeTokenService } from "./clube/clube-token.service.js";
+import { clubeVideoService } from "./clube/clube-video.service.js";
 import {
   buildClubeRemovalMessage,
   buildClubeWarningMessage
@@ -37,6 +38,7 @@ import { createNetworkingMessageListener } from "./networking/message-listener.j
 import { queueWorker } from "./queue/queue.worker.js";
 import { releaseAnnouncerService } from "./release/release-announcer.service.js";
 import { clubeScheduler } from "./scheduler/clube.scheduler.js";
+import { clubeVideosScheduler } from "./scheduler/clube-videos.scheduler.js";
 import { contestsScheduler } from "./scheduler/contests.scheduler.js";
 import { eventCleanupScheduler } from "./scheduler/event-cleanup.scheduler.js";
 import { eventRemindersScheduler } from "./scheduler/event-reminders.scheduler.js";
@@ -229,6 +231,13 @@ async function start(): Promise<void> {
       await clubeRotationService.run().catch((error: unknown) => {
         logger.error({ err: error }, "Clube token rotation failed at boot");
       });
+
+      if (env.CLUBE_VIDEOS_ENABLED) {
+        clubeVideosScheduler.start();
+        await clubeVideoService.poll().catch((error: unknown) => {
+          logger.error({ err: error }, "Clube videos poll failed at boot");
+        });
+      }
     }
 
     if (env.GROUP_INTRODUCTION_ENABLED) {
@@ -262,6 +271,7 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
   networkingScheduledScheduler.stop();
   joinRequestsScheduler.stop();
   clubeScheduler.stop();
+  clubeVideosScheduler.stop();
   eventsScheduler.stop();
   eventRemindersScheduler.stop();
   eventCleanupScheduler.stop();

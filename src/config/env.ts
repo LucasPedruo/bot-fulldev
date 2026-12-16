@@ -197,6 +197,10 @@ const envSchema = z.object({
   CLUBE_MODERATION_STRIKE_LIMIT: z.coerce.number().int().min(1).default(3),
   CLUBE_MODERATION_BLOCK_DAYS: z.coerce.number().int().positive().default(14),
   CLUBE_SITE_URL: z.string().default("https://fulldev.com.br/clube-da-luta"),
+  // Polls https://<CLUBE_SITE_URL origin>/api/clube/videos and announces videos the group hasn't
+  // seen yet. Separate from CLUBE_ENABLED so it can be toggled on its own.
+  CLUBE_VIDEOS_ENABLED: z.union([z.boolean(), booleanStringSchema]).default(false),
+  CLUBE_VIDEOS_POLL_MINUTES: z.coerce.number().int().positive().default(30),
   CLUBE_DISCORD_URL: z.string().default("https://discord.gg/zrGXc6uGC"),
   // Main networking group, where off-topic chatter is sent instead.
   CLUBE_NETWORK_GROUP_URL: z.string().default("https://chat.whatsapp.com/GtlHPlfmXlp27vPZVBej19"),

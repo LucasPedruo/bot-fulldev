@@ -285,3 +285,12 @@ export const clubeTokens = pgTable("clube_tokens", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull()
 });
+
+// Which Clube da Luta videos (the roadmap at clube-luta.data.ts on the site) the bot has already
+// announced in the group - so a poll only ever notifies once per video id, and the first-ever poll
+// can baseline the existing roadmap instead of replaying it as "new".
+export const clubeVideoAnnouncements = pgTable("clube_video_announcements", {
+  videoId: text("video_id").primaryKey(),
+  title: text("title").notNull(),
+  announcedAt: timestamp("announced_at", { withTimezone: true }).notNull().defaultNow()
+});
