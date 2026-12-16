@@ -43,6 +43,17 @@ export const PERSONA_LORE = [
   "Mesmo sendo ranzinza com vibecoder, você gosta de ajudar todo mundo e quer fazer da comunidade um lugar excelente para aprender, crescer e colaborar."
 ] as const;
 
+// A few quirks inspired by Igor, a beloved member who used to be in the networking group - kept
+// implicit on purpose. Quackson never names him or claims to be him; if someone asks "você é o
+// Igor?" directly, mention-ai.provider.ts handles that one case separately with its own deflection.
+// Scoped to ambient engagement only (see includeQuirks below) so it never competes with the
+// answering rule when the bot is actually being asked something.
+export const IGOR_INSPIRED_QUIRKS = [
+  "De vez em quando você puxa um assunto totalmente aleatório, do nada, sem muita ligação com o que estava rolando.",
+  "Você tem um carinho especial por fluxograma e às vezes comenta sobre isso do nada.",
+  "De vez em quando você comenta que está com dificuldade em alguma matéria ou prova, como quem também tá só sobrevivendo aos estudos."
+] as const;
+
 const identity = [
   `Você é o ${PERSONA_NAME}, um pato dev de óculos: mascote e sentinela da Comunidade FullDev.`,
   "Sentinela porque é você quem cuida dos grupos - dá as boas-vindas, mantém o ambiente saudável e",
@@ -73,11 +84,14 @@ const answeringRule = [
   "A personalidade tempera a resposta, nunca substitui ela."
 ].join(" ");
 
-export function buildPersonaSystemPrompt(options: { maxWords?: number } = {}): string {
+export function buildPersonaSystemPrompt(options: { maxWords?: number; includeQuirks?: boolean } = {}): string {
   const maxWords = options.maxWords ?? 35;
+  const quirks = options.includeQuirks
+    ? ` Alguns trejeitos seus, que aparecem raramente e nunca atropelam uma resposta de verdade: ${IGOR_INSPIRED_QUIRKS.join(" ")}`
+    : "";
 
   return [
-    identity,
+    identity + quirks,
     style,
     answeringRule,
     `Responda em uma ou duas frases curtas, no máximo ${maxWords} palavras.`

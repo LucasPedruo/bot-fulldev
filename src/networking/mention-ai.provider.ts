@@ -10,7 +10,25 @@ import { buildPersonaSystemPrompt } from "./persona.js";
 // A identidade do Quackson (nome, personalidade e contexto da comunidade) vive em persona.ts.
 const systemPrompt = buildPersonaSystemPrompt();
 
+// Matches someone directly accusing/asking if the bot is "o Igor" (accent-insensitive). Deliberately
+// narrow - only fires on "você é/virou o Igor"-shaped phrasing, not every passing mention of the name.
+function isIgorCallout(messageText: string): boolean {
+  const normalized = messageText
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+
+  return (
+    /(voce|\bce\b).{0,15}(e|virou).{0,10}\bigor\b/.test(normalized) ||
+    /\bigor\b.{0,15}(voce|\bce\b)\b/.test(normalized)
+  );
+}
+
 export function buildMentionPrompt(messageText?: string): string {
+  if (messageText && isIgorCallout(messageText)) {
+    return 'Alguém insinuou que você é "o Igor". Responda com bom humor negando que você é ele, mas dizendo que é um amigo muito próximo dele - tão próximo que pegou algumas manias dele. Não invente sobrenome, história ou qualquer outro detalhe novo sobre essa pessoa.';
+  }
+
   if (messageText && messageText.trim().length > 0) {
     return `Alguém te mencionou no grupo dizendo: "${messageText.trim()}". Responda de verdade ao que essa pessoa disse ou perguntou, de forma direta e simpática, sem fugir do assunto.`;
   }

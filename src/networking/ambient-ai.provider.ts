@@ -6,7 +6,7 @@ import { buildPersonaSystemPrompt } from "./persona.js";
 // message volume: a reaction can only be picked once per NETWORKING_AMBIENT_REACTION_MIN_GAP_MINUTES
 // per group, and a reply only up to NETWORKING_AMBIENT_REPLY_MAX_PER_HOUR per group - both checked
 // in ambient-engagement.service.ts before either of these functions is ever called.
-const systemPrompt = buildPersonaSystemPrompt({ maxWords: 20 });
+const systemPrompt = buildPersonaSystemPrompt({ maxWords: 20, includeQuirks: true });
 
 const NO_REACTION = "NONE";
 

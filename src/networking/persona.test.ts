@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildMentionPrompt } from "./mention-ai.provider.js";
-import { buildPersonaSystemPrompt, COMMUNITY_CONTEXT, PERSONA_LORE, PERSONA_NAME, PERSONALITY_TRAITS } from "./persona.js";
+import {
+  buildPersonaSystemPrompt,
+  COMMUNITY_CONTEXT,
+  IGOR_INSPIRED_QUIRKS,
+  PERSONA_LORE,
+  PERSONA_NAME,
+  PERSONALITY_TRAITS
+} from "./persona.js";
 
 void test("the system prompt names the bot and its role in the community", () => {
   const prompt = buildPersonaSystemPrompt();
@@ -57,6 +64,24 @@ void test("the answering rule and the output format survive the persona rewrite"
 
 void test("the word budget is configurable", () => {
   assert.match(buildPersonaSystemPrompt({ maxWords: 60 }), /60 palavras/);
+});
+
+void test("the quirks are left out by default, so mention replies keep answering for real", () => {
+  const prompt = buildPersonaSystemPrompt();
+
+  for (const quirk of IGOR_INSPIRED_QUIRKS) {
+    assert.ok(!prompt.includes(quirk), `quirk leaked into the default prompt: ${quirk}`);
+  }
+});
+
+void test("the quirks are included only when explicitly requested, for ambient chime-ins", () => {
+  const prompt = buildPersonaSystemPrompt({ includeQuirks: true });
+
+  for (const quirk of IGOR_INSPIRED_QUIRKS) {
+    assert.ok(prompt.includes(quirk), `missing quirk: ${quirk}`);
+  }
+  // Still subordinate to the answering rule, never a replacement for it.
+  assert.match(prompt, /REGRA MAIS IMPORTANTE/);
 });
 
 void test("the mention prompt still echoes the message it must answer", () => {
