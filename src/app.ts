@@ -1,10 +1,10 @@
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { env } from "./config/env.js";
 import { checkDatabase } from "./database/client.js";
 import { createAttemptLimiter } from "./clube/attempt-limiter.js";
-import type { RedeemResult } from "./jetbrains/jetbrains.service.js";
+import type { RedeemResult, RequestCodeResult } from "./jetbrains/jetbrains.service.js";
 import { statsService, type StatsService } from "./stats/stats.service.js";
 
 export type ReadinessState = {
@@ -18,7 +18,16 @@ export type AppOptions = {
   computeDailyStats?: StatsService["computeDailyStats"];
   /** Returns the expiry of the matching Clube da Luta token, or undefined when it is not valid. */
   verifyClubeToken?: (token: string) => Promise<{ validUntil: Date } | undefined>;
-  redeemJetbrains?: (input: { name: string; email: string; password: string }) => Promise<RedeemResult>;
+  countJetbrains?: () => Promise<{ claimed: number; total: number; emailCheck: boolean }>;
+  requestJetbrainsRecovery?: (email: string) => Promise<RequestCodeResult>;
+  recoverJetbrains?: (input: { email: string; emailCode: string }) => Promise<RedeemResult>;
+  requestJetbrainsCode?: (input: { email: string; password: string }) => Promise<RequestCodeResult>;
+  redeemJetbrains?: (input: {
+    name: string;
+    email: string;
+    password: string;
+    emailCode: string;
+  }) => Promise<RedeemResult>;
 };
 
 export function buildApp(options: AppOptions = {}): FastifyInstance {
@@ -133,26 +142,89 @@ export function buildApp(options: AppOptions = {}): FastifyInstance {
   });
 
   const jetbrainsLimiter = createAttemptLimiter({ maxPerKey: 10, maxGlobal: 120, windowMs: 60_000 });
+  // Each of these sends an e-mail, so one address on the internet gets far fewer of them.
+  const jetbrainsMailLimiter = createAttemptLimiter({ maxPerKey: 5, maxGlobal: 60, windowMs: 3_600_000 });
 
-  app.post("/public/jetbrains/redeem", async (request, reply) => {
+  const clientKey = (request: FastifyRequest): string => {
     const forwarded = request.headers["x-forwarded-for"];
-    const key = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0])?.trim() || request.ip;
+    return (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(",")[0])?.trim() || request.ip;
+  };
 
-    if (!jetbrainsLimiter.attempt(key)) {
-      return reply.code(429).send({ status: "too_many_attempts" });
+  const readForm = (body: unknown) => {
+    const form = (body ?? {}) as { name?: unknown; email?: unknown; password?: unknown; emailCode?: unknown };
+    const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+    const email = text(form.email);
+
+    return {
+      name: text(form.name),
+      email: email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "",
+      password: text(form.password).slice(0, 64),
+      emailCode: text(form.emailCode).slice(0, 12)
+    };
+  };
+
+  app.get("/public/jetbrains/status", async (_request, reply) => {
+    if (!options.countJetbrains) {
+      return reply.code(404).send();
     }
 
-    const body = (request.body ?? {}) as { name?: unknown; email?: unknown; password?: unknown };
-    const name = typeof body.name === "string" ? body.name.trim() : "";
-    const email = typeof body.email === "string" ? body.email.trim() : "";
-    const password = typeof body.password === "string" ? body.password.slice(0, 64) : "";
-    const validEmail = email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    return options.countJetbrains();
+  });
 
-    if (!name || name.length > 120 || !validEmail || !password || !options.redeemJetbrains) {
+  app.post("/public/jetbrains/code", async (request, reply) => {
+    const { email, password } = readForm(request.body);
+
+    if (!email || !password || !options.requestJetbrainsCode) {
       return reply.code(400).send({ status: "invalid_request" });
     }
 
-    return options.redeemJetbrains({ name, email, password });
+    if (!jetbrainsMailLimiter.attempt(clientKey(request))) {
+      return reply.code(429).send({ status: "too_many_attempts" });
+    }
+
+    return options.requestJetbrainsCode({ email, password });
+  });
+
+  app.post("/public/jetbrains/recover/code", async (request, reply) => {
+    const { email } = readForm(request.body);
+
+    if (!email || !options.requestJetbrainsRecovery) {
+      return reply.code(400).send({ status: "invalid_request" });
+    }
+
+    if (!jetbrainsMailLimiter.attempt(clientKey(request))) {
+      return reply.code(429).send({ status: "too_many_attempts" });
+    }
+
+    return options.requestJetbrainsRecovery(email);
+  });
+
+  app.post("/public/jetbrains/recover", async (request, reply) => {
+    if (!jetbrainsLimiter.attempt(clientKey(request))) {
+      return reply.code(429).send({ status: "too_many_attempts" });
+    }
+
+    const { email, emailCode } = readForm(request.body);
+
+    if (!email || !emailCode || !options.recoverJetbrains) {
+      return reply.code(400).send({ status: "invalid_request" });
+    }
+
+    return options.recoverJetbrains({ email, emailCode });
+  });
+
+  app.post("/public/jetbrains/redeem", async (request, reply) => {
+    if (!jetbrainsLimiter.attempt(clientKey(request))) {
+      return reply.code(429).send({ status: "too_many_attempts" });
+    }
+
+    const input = readForm(request.body);
+
+    if (!input.name || input.name.length > 120 || !input.email || !input.password || !options.redeemJetbrains) {
+      return reply.code(400).send({ status: "invalid_request" });
+    }
+
+    return options.redeemJetbrains(input);
   });
 
   return app;
