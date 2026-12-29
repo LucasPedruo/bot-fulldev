@@ -204,6 +204,28 @@ const envSchema = z.object({
   CLUBE_DISCORD_URL: z.string().default("https://discord.gg/zrGXc6uGC"),
   // Main networking group, where off-topic chatter is sent instead.
   CLUBE_NETWORK_GROUP_URL: z.string().default("https://chat.whatsapp.com/GtlHPlfmXlp27vPZVBej19"),
+  // JetBrains giveaway: codes are secrets, so they come only from the server's .env (never git).
+  // The bot generates the password and announces it once in each of the listed groups.
+  JETBRAINS_ENABLED: z.union([z.boolean(), booleanStringSchema]).default(false),
+  JETBRAINS_CODES: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean)
+    ),
+  JETBRAINS_ANNOUNCE_GROUPS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean)
+    ),
+  JETBRAINS_SITE_URL: z.string().default("https://fulldev.com.br/jetbrains"),
   // Origins allowed to call the read-only /public/status endpoint (comma-separated). Only needed
   // because the site that renders this data lives on a different origin than the bot's API.
   PUBLIC_STATUS_ALLOWED_ORIGINS: z
