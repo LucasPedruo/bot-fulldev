@@ -18,7 +18,7 @@ export type AppOptions = {
   computeDailyStats?: StatsService["computeDailyStats"];
   /** Returns the expiry of the matching Clube da Luta token, or undefined when it is not valid. */
   verifyClubeToken?: (token: string) => Promise<{ validUntil: Date } | undefined>;
-  countJetbrains?: () => Promise<{ claimed: number; total: number; emailCheck: boolean }>;
+  countJetbrains?: () => Promise<{ claimed: number; total: number; emailCheck: boolean; ranking: string[] }>;
   requestJetbrainsRecovery?: (email: string) => Promise<RequestCodeResult>;
   recoverJetbrains?: (input: { email: string; emailCode: string }) => Promise<RedeemResult>;
   requestJetbrainsCode?: (input: { email: string; password: string }) => Promise<RequestCodeResult>;

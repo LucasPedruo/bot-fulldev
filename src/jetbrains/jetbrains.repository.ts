@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "../database/client.js";
 import { appMetadata, jetbrainsLicenses } from "../database/schema.js";
 
@@ -9,6 +9,8 @@ export type JetbrainsRepositoryLike = {
   claim(name: string, email: string): Promise<string | undefined>;
   countAvailable(): Promise<number>;
   countTotal(): Promise<number>;
+  /** Who redeemed, first to last. Names only. */
+  listClaimedNames(): Promise<string[]>;
   getValue(key: string): Promise<string | undefined>;
   /** Stores the value only when the key is new. Returns false when it already existed. */
   insertValue(key: string, value: string): Promise<boolean>;
@@ -65,6 +67,15 @@ export class JetbrainsRepository implements JetbrainsRepositoryLike {
   async countTotal(): Promise<number> {
     const [row] = await db.select({ total: count() }).from(jetbrainsLicenses);
     return row?.total ?? 0;
+  }
+
+  async listClaimedNames(): Promise<string[]> {
+    const rows = await db
+      .select({ name: jetbrainsLicenses.name })
+      .from(jetbrainsLicenses)
+      .where(isNotNull(jetbrainsLicenses.claimedAt))
+      .orderBy(asc(jetbrainsLicenses.claimedAt));
+    return rows.map((row) => row.name ?? "");
   }
 
   async getValue(key: string): Promise<string | undefined> {

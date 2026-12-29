@@ -29,6 +29,9 @@ function memoryRepository(): JetbrainsRepositoryLike {
     async countTotal() {
       return codes.size;
     },
+    async listClaimedNames() {
+      return [...codes.values()].filter((owner): owner is string => Boolean(owner));
+    },
     async getValue(key) {
       return values.get(key);
     },
@@ -100,7 +103,7 @@ describe("JetBrains giveaway", () => {
     assert.deepEqual(first, { status: "ok", code: "AAAA" });
     assert.deepEqual(alias, first);
     assert.deepEqual(other, { status: "sold_out" });
-    assert.deepEqual(await service.counts(), { claimed: 1, total: 1, emailCheck: true });
+    assert.deepEqual(await service.counts(), { claimed: 1, total: 1, emailCheck: true, ranking: ["analima@gmail.com"] });
   });
 
   it("does not release a license without the e-mailed code", async () => {

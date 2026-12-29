@@ -178,10 +178,12 @@ export class JetbrainsService {
     return code ? { status: "ok", code } : { status: "invalid_code" };
   }
 
-  /** Public numbers for the page: no names, e-mails or codes. */
-  async counts(): Promise<{ claimed: number; total: number; emailCheck: boolean }> {
+  /** Public data for the page. The ranking (names only) shows once every license is gone. */
+  async counts(): Promise<{ claimed: number; total: number; emailCheck: boolean; ranking: string[] }> {
     const total = await this.repository.countTotal();
-    return { claimed: total - (await this.repository.countAvailable()), total, emailCheck: this.emailCheck };
+    const claimed = total - (await this.repository.countAvailable());
+    const ranking = total > 0 && claimed === total ? await this.repository.listClaimedNames() : [];
+    return { claimed, total, emailCheck: this.emailCheck, ranking };
   }
 
   private get emailCheck(): boolean {
