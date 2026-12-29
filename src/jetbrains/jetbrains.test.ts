@@ -47,12 +47,16 @@ function setup() {
   const sent: string[] = [];
   const repository = memoryRepository();
   const mails: string[] = [];
+  const licenses: string[] = [];
   let clock = 0;
   const service = new JetbrainsService({
     repository,
     emailCheck: true,
     verification: createEmailVerification({ now: () => clock, generate: () => "123456" }),
     recovery: createEmailVerification({ generate: () => "654321" }),
+    async sendLicense(to, license) {
+      licenses.push(`${to}:${license}`);
+    },
     async sendCode(to) {
       mails.push(to);
     },
@@ -78,7 +82,7 @@ function setup() {
     return service.redeem({ name, email, password: secret, emailCode: "123456" });
   };
 
-  return { service, sent, password, mails, redeem, wait };
+  return { service, sent, password, mails, licenses, redeem, wait };
 }
 
 describe("JetBrains giveaway", () => {
@@ -93,7 +97,7 @@ describe("JetBrains giveaway", () => {
   });
 
   it("gives one code per inbox and then reports sold out", async () => {
-    const { service, redeem } = setup();
+    const { service, redeem, licenses } = setup();
     await service.start();
 
     const first = await redeem("Ana", "Ana.Lima@gmail.com");
@@ -102,6 +106,7 @@ describe("JetBrains giveaway", () => {
 
     assert.deepEqual(first, { status: "ok", code: "AAAA" });
     assert.deepEqual(alias, first);
+    assert.deepEqual(licenses, ["Ana.Lima@gmail.com:AAAA"]);
     assert.deepEqual(other, { status: "sold_out" });
     assert.deepEqual(await service.counts(), { claimed: 1, total: 1, emailCheck: true, ranking: ["analima@gmail.com"] });
   });
