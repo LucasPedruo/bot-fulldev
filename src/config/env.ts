@@ -225,6 +225,9 @@ const envSchema = z.object({
         .map((item) => item.trim())
         .filter(Boolean)
     ),
+  // Sends the e-mail verification code (resend.com). The sender's domain must be verified there.
+  RESEND_API_KEY: z.string().default(""),
+  JETBRAINS_EMAIL_FROM: z.string().default(""),
   JETBRAINS_SITE_URL: z.string().default("https://fulldev.com.br/jetbrains"),
   // Origins allowed to call the read-only /public/status endpoint (comma-separated). Only needed
   // because the site that renders this data lives on a different origin than the bot's API.

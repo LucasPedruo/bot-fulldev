@@ -8,6 +8,7 @@ export type JetbrainsRepositoryLike = {
   /** Atomically hands one free code to this person, or returns undefined when none is left. */
   claim(name: string, email: string): Promise<string | undefined>;
   countAvailable(): Promise<number>;
+  countTotal(): Promise<number>;
   getValue(key: string): Promise<string | undefined>;
   /** Stores the value only when the key is new. Returns false when it already existed. */
   insertValue(key: string, value: string): Promise<boolean>;
@@ -58,6 +59,11 @@ export class JetbrainsRepository implements JetbrainsRepositoryLike {
       .select({ total: count() })
       .from(jetbrainsLicenses)
       .where(isNull(jetbrainsLicenses.claimedAt));
+    return row?.total ?? 0;
+  }
+
+  async countTotal(): Promise<number> {
+    const [row] = await db.select({ total: count() }).from(jetbrainsLicenses);
     return row?.total ?? 0;
   }
 

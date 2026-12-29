@@ -4,6 +4,8 @@ import { clubeTokensMatch } from "../clube/clube-token.js";
 import { queueService } from "../queue/queue.service.js";
 import type { QueueMessage } from "../queue/queue.types.js";
 import { logger } from "../shared/logger.js";
+import { sendCodeWithResend, type SendCode } from "./email-sender.js";
+import { canonicalEmail, createEmailVerification, isDisposableEmail } from "./email-verification.js";
 import { JetbrainsRepository, type JetbrainsRepositoryLike } from "./jetbrains.repository.js";
 
 const PASSWORD_KEY = "jetbrains_password";
@@ -14,7 +16,12 @@ const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export type RedeemResult =
   | { status: "ok"; code: string }
   | { status: "invalid_password" }
+  | { status: "invalid_code" }
   | { status: "sold_out" };
+
+export type RequestCodeResult = {
+  status: "sent" | "invalid_password" | "invalid_email" | "too_many_attempts" | "unavailable";
+};
 
 export type JetbrainsServiceOptions = {
   repository?: JetbrainsRepositoryLike;
@@ -22,6 +29,11 @@ export type JetbrainsServiceOptions = {
   codes?: string[];
   groups?: string[];
   siteUrl?: string;
+  /** Whether redeeming needs an e-mailed code. Defaults to: the mail provider is configured. */
+  emailCheck?: boolean;
+  sendCode?: SendCode;
+  verification?: ReturnType<typeof createEmailVerification>;
+  recovery?: ReturnType<typeof createEmailVerification>;
 };
 
 export function generateJetbrainsPassword(): string {
@@ -43,7 +55,39 @@ export function buildJetbrainsAnnouncement(available: number, password: string, 
 }
 
 export class JetbrainsService {
-  constructor(private readonly options: JetbrainsServiceOptions = {}) {}
+  private readonly verification: ReturnType<typeof createEmailVerification>;
+  // Separate codes and quota: asking to recover must neither redeem nor use up the redeem limits.
+  private readonly recovery: ReturnType<typeof createEmailVerification>;
+
+  constructor(private readonly options: JetbrainsServiceOptions = {}) {
+    this.verification = options.verification ?? createEmailVerification();
+    this.recovery = options.recovery ?? createEmailVerification();
+  }
+
+  /** Mails a one-time code. Requires the group password, so strangers cannot trigger e-mails. */
+  async requestCode(input: { email: string; password: string }): Promise<RequestCodeResult> {
+    if (!(await this.passwordMatches(input.password))) {
+      return { status: "invalid_password" };
+    }
+
+    if (isDisposableEmail(input.email)) {
+      return { status: "invalid_email" };
+    }
+
+    const code = this.verification.issue(canonicalEmail(input.email));
+    if (!code) {
+      return { status: "too_many_attempts" };
+    }
+
+    try {
+      await (this.options.sendCode ?? sendCodeWithResend)(input.email.trim(), code);
+    } catch (error) {
+      logger.error({ err: error }, "Could not send the JetBrains verification e-mail");
+      return { status: "unavailable" };
+    }
+
+    return { status: "sent" };
+  }
 
   /**
    * Loads the codes from the environment, creates the password once and announces the giveaway
@@ -76,15 +120,18 @@ export class JetbrainsService {
     return { announced };
   }
 
-  async redeem(input: { name: string; email: string; password: string }): Promise<RedeemResult> {
-    const expected = await this.repository.getValue(PASSWORD_KEY);
-    if (!expected || !clubeTokensMatch(input.password, expected)) {
+  async redeem(input: { name: string; email: string; password: string; emailCode: string }): Promise<RedeemResult> {
+    if (!(await this.passwordMatches(input.password))) {
       return { status: "invalid_password" };
     }
 
-    const email = input.email.trim().toLowerCase();
+    const email = canonicalEmail(input.email);
+    if (this.emailCheck && !this.verification.confirm(email, input.emailCode)) {
+      return { status: "invalid_code" };
+    }
+
     // Asking again with the same email returns the same code, so a closed tab loses nothing.
-    const existing = await this.repository.findByEmail(email);
+    const existing = await this.findLicense(input.email);
     if (existing) {
       return { status: "ok", code: existing };
     }
@@ -100,6 +147,58 @@ export class JetbrainsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * For whoever lost their license: no group password needed, the inbox is the proof. The answer is
+   * the same whether or not the e-mail redeemed anything, so it does not reveal who did.
+   */
+  async requestRecovery(email: string): Promise<RequestCodeResult> {
+    const code = this.recovery.issue(canonicalEmail(email));
+    if (!code) {
+      return { status: "too_many_attempts" };
+    }
+
+    if (await this.findLicense(email)) {
+      // Not awaited: the response time must not tell the two cases apart either.
+      void (this.options.sendCode ?? sendCodeWithResend)(email.trim(), code).catch((error: unknown) => {
+        logger.error({ err: error }, "Could not send the JetBrains recovery e-mail");
+      });
+    }
+
+    return { status: "sent" };
+  }
+
+  async recover(input: { email: string; emailCode: string }): Promise<RedeemResult> {
+    if (!this.recovery.confirm(canonicalEmail(input.email), input.emailCode)) {
+      return { status: "invalid_code" };
+    }
+
+    const code = await this.findLicense(input.email);
+    return code ? { status: "ok", code } : { status: "invalid_code" };
+  }
+
+  /** Public numbers for the page: no names, e-mails or codes. */
+  async counts(): Promise<{ claimed: number; total: number; emailCheck: boolean }> {
+    const total = await this.repository.countTotal();
+    return { claimed: total - (await this.repository.countAvailable()), total, emailCheck: this.emailCheck };
+  }
+
+  private get emailCheck(): boolean {
+    return this.options.emailCheck ?? Boolean(env.RESEND_API_KEY && env.JETBRAINS_EMAIL_FROM);
+  }
+
+  private async findLicense(email: string): Promise<string | undefined> {
+    // Claims made before e-mails were canonicalized are stored just lowercased.
+    return (
+      (await this.repository.findByEmail(canonicalEmail(email))) ??
+      (await this.repository.findByEmail(email.trim().toLowerCase()))
+    );
+  }
+
+  private async passwordMatches(candidate: string): Promise<boolean> {
+    const expected = await this.repository.getValue(PASSWORD_KEY);
+    return expected !== undefined && clubeTokensMatch(candidate, expected);
   }
 
   private async password(): Promise<string> {
