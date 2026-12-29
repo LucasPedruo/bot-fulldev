@@ -127,6 +127,13 @@
       "when": 1797430969215,
       "tag": "0017_black_the_hunter",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798562895048,
+      "tag": "0018_soft_garia",
+      "breakpoints": true
     }
   ]
 }

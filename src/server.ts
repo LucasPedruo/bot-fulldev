@@ -15,6 +15,7 @@ import {
 } from "./clube/clube-content.js";
 import { isTokenQuestion, parseClubeCommand } from "./clube/clube-commands.js";
 import { classifyClubeGroupMessage } from "./moderation/moderation.classifier.js";
+import { jetbrainsService } from "./jetbrains/jetbrains.service.js";
 import { createEventQnaListener } from "./events/event-qna-listener.js";
 import { createFacultyRelayListener } from "./faculty/faculty-relay-listener.js";
 import { createJobQnaListener } from "./jobs/job-qna-listener.js";
@@ -54,6 +55,7 @@ type GroupParticipantsUpdate = BaileysEventMap["group-participants.update"];
 const app = buildApp({
   getWhatsAppStatus: () => whatsapp.getStatus(),
   getWorkerStatus: () => queueWorker.getStatus(),
+  redeemJetbrains: env.JETBRAINS_ENABLED ? (input) => jetbrainsService.redeem(input) : undefined,
   verifyClubeToken: async (token) => {
     const record = await clubeTokenService.validate(token);
     if (!record) {
@@ -238,6 +240,14 @@ async function start(): Promise<void> {
           logger.error({ err: error }, "Clube videos poll failed at boot");
         });
       }
+    }
+
+    if (env.JETBRAINS_ENABLED) {
+      await jetbrainsService.start().catch((error: unknown) => {
+        // The query error carries the codes as parameters: log only the message's first line.
+        const reason = error instanceof Error ? error.message.split("\n")[0]?.slice(0, 80) : "unknown";
+        logger.error({ reason }, "JetBrains giveaway failed to start");
+      });
     }
 
     if (env.GROUP_INTRODUCTION_ENABLED) {

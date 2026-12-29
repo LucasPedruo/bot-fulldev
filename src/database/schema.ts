@@ -294,3 +294,11 @@ export const clubeVideoAnnouncements = pgTable("clube_video_announcements", {
   title: text("title").notNull(),
   announcedAt: timestamp("announced_at", { withTimezone: true }).notNull().defaultNow()
 });
+
+// JetBrains giveaway: one row per discount code, filled with who redeemed it.
+export const jetbrainsLicenses = pgTable("jetbrains_licenses", {
+  code: text("code").primaryKey(),
+  name: text("name"),
+  email: text("email").unique(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true })
+});
