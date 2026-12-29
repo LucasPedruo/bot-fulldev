@@ -4,7 +4,7 @@ import { clubeTokensMatch } from "../clube/clube-token.js";
 import { queueService } from "../queue/queue.service.js";
 import type { QueueMessage } from "../queue/queue.types.js";
 import { logger } from "../shared/logger.js";
-import { sendCodeWithResend, type SendCode } from "./email-sender.js";
+import { sendCodeWithResend, sendLicenseWithResend, type SendCode, type SendLicense } from "./email-sender.js";
 import { canonicalEmail, createEmailVerification, isDisposableEmail } from "./email-verification.js";
 import { JetbrainsRepository, type JetbrainsRepositoryLike } from "./jetbrains.repository.js";
 
@@ -32,6 +32,7 @@ export type JetbrainsServiceOptions = {
   /** Whether redeeming needs an e-mailed code. Defaults to: the mail provider is configured. */
   emailCheck?: boolean;
   sendCode?: SendCode;
+  sendLicense?: SendLicense;
   verification?: ReturnType<typeof createEmailVerification>;
   recovery?: ReturnType<typeof createEmailVerification>;
 };
@@ -58,6 +59,7 @@ export class JetbrainsService {
   private readonly verification: ReturnType<typeof createEmailVerification>;
   // Separate codes and quota: asking to recover must neither redeem nor use up the redeem limits.
   private readonly recovery: ReturnType<typeof createEmailVerification>;
+  private readonly licenseMailedAt = new Map<string, number>();
 
   constructor(private readonly options: JetbrainsServiceOptions = {}) {
     this.verification = options.verification ?? createEmailVerification();
@@ -133,12 +135,17 @@ export class JetbrainsService {
     // Asking again with the same email returns the same code, so a closed tab loses nothing.
     const existing = await this.findLicense(input.email);
     if (existing) {
+      this.mailLicense(input.email, existing);
       return { status: "ok", code: existing };
     }
 
     try {
       const code = await this.repository.claim(input.name.trim(), email);
-      return code ? { status: "ok", code } : { status: "sold_out" };
+      if (!code) {
+        return { status: "sold_out" };
+      }
+      this.mailLicense(input.email, code);
+      return { status: "ok", code };
     } catch (error) {
       // Double submit: the unique email constraint rejected the second claim.
       const code = await this.repository.findByEmail(email);
@@ -184,6 +191,24 @@ export class JetbrainsService {
     const claimed = total - (await this.repository.countAvailable());
     const ranking = total > 0 && claimed === total ? await this.repository.listClaimedNames() : [];
     return { claimed, total, emailCheck: this.emailCheck, ranking };
+  }
+
+  /**
+   * A copy of the license for the person to keep. At most one per hour per inbox, and never awaited:
+   * the license is already on screen, so a mail failure must not turn the redeem into an error.
+   */
+  private mailLicense(email: string, license: string): void {
+    const key = canonicalEmail(email);
+    const last = this.licenseMailedAt.get(key);
+    if (!this.emailCheck || (last !== undefined && Date.now() - last < 3_600_000)) {
+      return;
+    }
+
+    this.licenseMailedAt.set(key, Date.now());
+    void (this.options.sendLicense ?? sendLicenseWithResend)(email.trim(), license).catch((error: unknown) => {
+      this.licenseMailedAt.delete(key);
+      logger.error({ err: error }, "Could not e-mail the JetBrains license");
+    });
   }
 
   private get emailCheck(): boolean {
