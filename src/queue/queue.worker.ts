@@ -1,6 +1,7 @@
 import { env } from "../config/env.js";
 import { isQuietHours } from "../shared/quiet-hours.js";
 import { logger } from "../shared/logger.js";
+import { whatsapp } from "../whatsapp/client.js";
 import { sendEventMessage, sendImageMessage, sendTextMessage } from "../whatsapp/sender.js";
 import { QueueRepository } from "./queue.repository.js";
 import type { QueueMessage } from "./queue.types.js";
@@ -19,7 +20,8 @@ export type QueueEventSender = (
   startDateIso: string,
   endDateIso?: string
 ) => Promise<void>;
-export type QueueImageSender = (destinationGroup: string, image: Buffer, caption: string) => Promise<void>;
+export type QueueImageSender = (destinationGroup: string, image: Buffer, caption: string, mentions: string[]) => Promise<void>;
+export type QueueParticipantLister = (destinationGroup: string) => Promise<string[]>;
 
 export type QueueWorkerOptions = {
   intervalMs?: number;
@@ -29,6 +31,7 @@ export type QueueWorkerOptions = {
   sender?: QueueTextSender;
   eventSender?: QueueEventSender;
   imageSender?: QueueImageSender;
+  participantLister?: QueueParticipantLister;
   now?: () => Date;
 };
 
@@ -43,6 +46,7 @@ export class QueueWorker {
   private readonly sender: QueueTextSender;
   private readonly eventSender: QueueEventSender;
   private readonly imageSender: QueueImageSender;
+  private readonly participantLister: QueueParticipantLister;
   private readonly now: () => Date;
 
   constructor(
@@ -56,6 +60,7 @@ export class QueueWorker {
     this.sender = options.sender ?? sendTextMessage;
     this.eventSender = options.eventSender ?? sendEventMessage;
     this.imageSender = options.imageSender ?? sendImageMessage;
+    this.participantLister = options.participantLister ?? ((group) => whatsapp.listParticipants(group));
     this.now = options.now ?? (() => new Date());
   }
 
@@ -136,8 +141,9 @@ export class QueueWorker {
         const { name, description, startDateIso, endDateIso } = message.payload.eventCreation;
         await this.eventSender(message.destinationGroup, name, description, startDateIso, endDateIso);
       } else if ("imageBase64" in message.payload) {
-        const { imageBase64, caption } = message.payload;
-        await this.imageSender(message.destinationGroup, Buffer.from(imageBase64, "base64"), caption ?? "");
+        const { imageBase64, caption, mentionAll } = message.payload;
+        const mentions = mentionAll ? await this.participantLister(message.destinationGroup) : [];
+        await this.imageSender(message.destinationGroup, Buffer.from(imageBase64, "base64"), caption ?? "", mentions);
       } else {
         await this.sender(message.destinationGroup, message.payload.text, message.payload.mentions ?? []);
       }

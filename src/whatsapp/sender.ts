@@ -13,8 +13,13 @@ export async function sendTextMessage(
   await whatsapp.sendText(destinationJid, text, mentions);
 }
 
-export async function sendImageMessage(destinationJid: string, image: Buffer, caption: string): Promise<void> {
-  await whatsapp.sendImage(destinationJid, image, caption);
+export async function sendImageMessage(
+  destinationJid: string,
+  image: Buffer,
+  caption: string,
+  mentions: string[] = []
+): Promise<void> {
+  await whatsapp.sendImage(destinationJid, image, caption, mentions);
 }
 
 export async function sendEventMessage(
