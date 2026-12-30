@@ -24,6 +24,8 @@ export type ImageMessagePayload = {
   // Base64-encoded, not a Buffer - the payload is stored as JSON.
   imageBase64: string;
   caption?: string;
+  // Tags every group member in the caption; resolved at delivery time, so nobody is left out.
+  mentionAll?: boolean;
 };
 
 export type MessagePayload = TextMessagePayload | EventCreationMessagePayload | ImageMessagePayload;

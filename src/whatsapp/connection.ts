@@ -118,6 +118,10 @@ export class WhatsAppConnectionManager {
         this.reconnectAttempts = 0;
         this.pendingPairingCode = false;
         this.log.info({ user: this.socket?.user?.id }, "WhatsApp connected");
+        // So an operator can find a group's JID in the logs without opening a second session.
+        void this.listGroups()
+          .then((groups) => this.log.info({ groups }, "WhatsApp groups"))
+          .catch((error: unknown) => this.log.warn({ err: error }, "Could not list WhatsApp groups"));
       }
 
       if (connection === "close") {
@@ -206,10 +210,10 @@ export class WhatsAppConnectionManager {
     this.log.info({ destinationJid, mentionsCount: mentions.length }, "WhatsApp text message sent");
   }
 
-  async sendImage(destinationJid: string, image: Buffer, caption: string): Promise<void> {
+  async sendImage(destinationJid: string, image: Buffer, caption: string, mentions: string[] = []): Promise<void> {
     const socket = this.requireConnectedSocket();
-    await socket.sendMessage(destinationJid, { image, caption });
-    this.log.info({ destinationJid, imageBytes: image.length }, "WhatsApp image message sent");
+    await socket.sendMessage(destinationJid, { image, caption, mentions });
+    this.log.info({ destinationJid, imageBytes: image.length, mentionsCount: mentions.length }, "WhatsApp image message sent");
   }
 
   async sendReaction(destinationJid: string, messageKey: WAMessageKey, emoji: string): Promise<void> {

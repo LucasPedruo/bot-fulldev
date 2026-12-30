@@ -20,7 +20,8 @@ const eventCreationMessagePayloadSchema = z.object({
 
 const imageMessagePayloadSchema = z.object({
   imageBase64: z.string().min(1),
-  caption: z.string().optional()
+  caption: z.string().optional(),
+  mentionAll: z.boolean().optional()
 });
 
 const messagePayloadSchema = z.union([textMessagePayloadSchema, eventCreationMessagePayloadSchema, imageMessagePayloadSchema]);
