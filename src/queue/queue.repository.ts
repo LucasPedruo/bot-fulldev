@@ -24,7 +24,17 @@ const imageMessagePayloadSchema = z.object({
   mentionAll: z.boolean().optional()
 });
 
-const messagePayloadSchema = z.union([textMessagePayloadSchema, eventCreationMessagePayloadSchema, imageMessagePayloadSchema]);
+const gifMessagePayloadSchema = z.object({
+  gifBase64: z.string().min(1),
+  caption: z.string().optional()
+});
+
+const messagePayloadSchema = z.union([
+  textMessagePayloadSchema,
+  eventCreationMessagePayloadSchema,
+  imageMessagePayloadSchema,
+  gifMessagePayloadSchema
+]);
 
 type MessageQueueRow = typeof messageQueue.$inferSelect;
 

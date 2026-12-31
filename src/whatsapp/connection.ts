@@ -216,6 +216,12 @@ export class WhatsAppConnectionManager {
     this.log.info({ destinationJid, imageBytes: image.length, mentionsCount: mentions.length }, "WhatsApp image message sent");
   }
 
+  async sendGif(destinationJid: string, video: Buffer, caption: string): Promise<void> {
+    const socket = this.requireConnectedSocket();
+    await socket.sendMessage(destinationJid, { video, caption, gifPlayback: true });
+    this.log.info({ destinationJid, videoBytes: video.length }, "WhatsApp GIF message sent");
+  }
+
   async sendReaction(destinationJid: string, messageKey: WAMessageKey, emoji: string): Promise<void> {
     const socket = this.requireConnectedSocket();
     await socket.sendMessage(destinationJid, { react: { text: emoji, key: messageKey } });

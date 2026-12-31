@@ -203,3 +203,19 @@ void test("QueueWorker marks message as failed when retry limit is reached", asy
   assert.deepEqual(repository.failed, [baseMessage.id]);
   assert.deepEqual(repository.rescheduled, []);
 });
+
+void test("QueueWorker sends a GIF payload through the GIF sender", async () => {
+  const repository = new FakeRepository();
+  repository.message = { ...baseMessage, payload: { gifBase64: "Zm9nb3M=", caption: "Feliz 2027" } };
+  const calls: Array<{ destination: string; video: string; caption: string }> = [];
+  const worker = new QueueWorker(repository, {
+    gifSender: async (destination, video, caption) => {
+      await Promise.resolve();
+      calls.push({ destination, video: video.toString(), caption });
+    },
+    now: () => new Date("2026-09-06T12:00:00")
+  });
+
+  assert.equal(await worker.processOne(), true);
+  assert.deepEqual(calls, [{ destination: baseMessage.destinationGroup, video: "fogos", caption: "Feliz 2027" }]);
+});
