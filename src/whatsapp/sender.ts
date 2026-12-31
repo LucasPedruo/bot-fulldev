@@ -22,6 +22,10 @@ export async function sendImageMessage(
   await whatsapp.sendImage(destinationJid, image, caption, mentions);
 }
 
+export async function sendGifMessage(destinationJid: string, video: Buffer, caption: string): Promise<void> {
+  await whatsapp.sendGif(destinationJid, video, caption);
+}
+
 export async function sendEventMessage(
   destinationJid: string,
   name: string,

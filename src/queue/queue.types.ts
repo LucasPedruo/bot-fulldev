@@ -28,7 +28,13 @@ export type ImageMessagePayload = {
   mentionAll?: boolean;
 };
 
-export type MessagePayload = TextMessagePayload | EventCreationMessagePayload | ImageMessagePayload;
+export type GifMessagePayload = {
+  // A short MP4, base64-encoded; WhatsApp plays it on loop as a GIF.
+  gifBase64: string;
+  caption?: string;
+};
+
+export type MessagePayload = TextMessagePayload | EventCreationMessagePayload | ImageMessagePayload | GifMessagePayload;
 
 export type QueueMessage = {
   id: string;
